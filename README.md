@@ -68,7 +68,9 @@ Config comes from `appsettings.json` + environment variables (see `.env.example`
   Issues JWT pair: 15-min access + 30-day refresh.
 - **Me** — `GET/PUT /me`, `GET/PUT /me/profile`, `GET/PUT /me/goals`, `DELETE /me` (GDPR erasure: DB cascade + S3 objects + audit record).
 - **Products** — `GET /products?barcode=` (chain: local → Open Food Facts v3 → USDA FDC; 404 → create flow),
-  `GET /products/search?q=`, `POST /products`, `GET/PUT /products/{id}`, `POST /products/{id}/photos` (presigned S3 PUT + OCR job).
+  `GET /products/search?q=` (chain: local trgm → Open Food Facts v3 search → USDA FDC; external hits cached as `Product`),
+  `GET /products/off-search?q=&page=` (live Open Food Facts v3 search, not persisted),
+  `POST /products`, `GET/PUT /products/{id}`, `POST /products/{id}/photos` (presigned S3 PUT + OCR job).
 - **Scan/AI** — `POST /scan/barcode`, `POST /scan/label` (presign → Hangfire `AiJob` type=Label), `GET /ai-jobs/{id}`,
   `POST /diary/parse` (LLM proposes items for confirm), `POST /diary/entries/quick-add` (parse+log, bots), `POST /diary/entries/confirm`.
 - **Diary** — `GET /diary?date=` (cursor pagination), `POST /diary/entries` (idempotent via `ClientId` + `Idempotency-Key`),

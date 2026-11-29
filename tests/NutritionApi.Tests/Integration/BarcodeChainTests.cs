@@ -53,4 +53,29 @@ public class BarcodeChainTests : IClassFixture<ApiFactory>
         var result = await resp.Content.ReadFromJsonAsync<SearchProductsResponse>();
         result!.Items.Should().Contain(p => p.Name == "Stub FDC Chicken Breast" && p.Source == "UsdaFdc");
     }
+
+    [Fact]
+    public async Task Search_ChainIncludesOpenFoodFacts()
+    {
+        var client = await _factory.CreateAuthorizedClientAsync("search-off", "searchoff@example.com");
+        var resp = await client.GetAsync("/v1/products/search?q=cola");
+        resp.StatusCode.Should().Be(HttpStatusCode.OK);
+        var result = await resp.Content.ReadFromJsonAsync<SearchProductsResponse>();
+        result!.Items.Should().Contain(p => p.Name == "Stub Cola" && p.Source == "OpenFoodFacts");
+        var cola = result.Items.First(p => p.Name == "Stub Cola");
+        cola.Barcode.Should().Be("5449000000996");
+        cola.Nutrients!.Kcal.Should().Be(42);
+    }
+
+    [Fact]
+    public async Task OffSearch_LiveEndpoint_ReturnsStubData()
+    {
+        var client = await _factory.CreateAuthorizedClientAsync("off-live", "offlive@example.com");
+        var resp = await client.GetAsync("/v1/products/off-search?q=cola&page=1&pageSize=10");
+        resp.StatusCode.Should().Be(HttpStatusCode.OK);
+        var json = await resp.Content.ReadFromJsonAsync<System.Text.Json.JsonDocument>();
+        json!.RootElement.GetProperty("source").GetString().Should().Be("openfoodfacts");
+        json.RootElement.GetProperty("count").GetInt32().Should().Be(1);
+        json.RootElement.GetProperty("items")[0].GetProperty("name").GetString().Should().Be("Stub Cola");
+    }
 }

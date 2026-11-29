@@ -65,6 +65,37 @@ public class OffMappingTests
     {
         OpenFoodFactsClient.ToNutrients(new OffProduct()).Should().BeNull();
     }
+
+    [Fact]
+    public void ToProduct_MapsOffProductToLocalEntity()
+    {
+        var p = new OffProduct
+        {
+            Code = "5449000000996",
+            ProductNameEn = "Stub Cola",
+            ProductName = "Stub Cola FR",
+            Brands = "StubBeverages",
+            ImageFrontUrl = "https://img.example/cola.jpg",
+            NutriScoreGrade = "e",
+            Nutriments = new Dictionary<string, double> { ["energy-kcal_100g"] = 42, ["sugars_100g"] = 10.6 },
+        };
+        var product = OpenFoodFactsClient.ToProduct(p);
+        product.Barcode.Should().Be("5449000000996");
+        product.Name.Should().Be("Stub Cola"); // prefers _en
+        product.Brand.Should().Be("StubBeverages");
+        product.Source.Should().Be(NutritionApi.Data.Entities.ProductSource.OpenFoodFacts);
+        product.Nutrients!.Kcal.Should().Be(42);
+        product.Nutrients.SugarG.Should().Be(10.6);
+    }
+
+    [Fact]
+    public void ToProduct_FallsBackToLocalizedName_AndNullBarcode()
+    {
+        var p = new OffProduct { ProductName = "Cola FR" };
+        var product = OpenFoodFactsClient.ToProduct(p);
+        product.Name.Should().Be("Cola FR");
+        product.Barcode.Should().BeNull();
+    }
 }
 
 public class FdcMappingTests

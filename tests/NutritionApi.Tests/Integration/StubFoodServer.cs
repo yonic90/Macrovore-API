@@ -50,6 +50,42 @@ public class StubFoodServer : IAsyncDisposable
             });
         });
 
+        // Open Food Facts v3 search: GET /api/v3/search?search_terms=...
+        app.MapGet("/api/v3/search", (HttpContext ctx) =>
+        {
+            var terms = ctx.Request.Query["search_terms"].ToString();
+            if (string.IsNullOrEmpty(terms) || terms.Contains("nothingmatches")) return Results.Json(new { count = 0, page = 1, page_count = 0, products = Array.Empty<object>() });
+            return Results.Json(new
+            {
+                count = 1,
+                page = 1,
+                page_count = 1,
+                products = new[]
+                {
+                    new
+                    {
+                        code = "5449000000996",
+                        product_name = "Stub Cola",
+                        product_name_en = "Stub Cola",
+                        brands = "StubBeverages",
+                        image_front_url = "https://img.example/cola.jpg",
+                        nutriscore_grade = "e",
+                        nutriments = new Dictionary<string, double>
+                        {
+                            ["energy-kcal_100g"] = 42,
+                            ["proteins_100g"] = 0,
+                            ["carbohydrates_100g"] = 10.6,
+                            ["fat_100g"] = 0,
+                            ["fiber_100g"] = 0,
+                            ["sugars_100g"] = 10.6,
+                            ["saturated-fat_100g"] = 0,
+                            ["salt_100g"] = 0.0,
+                        },
+                    },
+                },
+            });
+        });
+
         // USDA FDC: GET /foods/search?query=...
         app.MapGet("/foods/search", (HttpContext ctx) =>
         {

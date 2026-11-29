@@ -50,17 +50,9 @@ public class FoodLookupService : IFoodLookupService
             var off = await _off.GetByBarcodeAsync(barcode, ct);
             if (off?.Nutriments != null)
             {
-                var nutrients = OpenFoodFactsClient.ToNutrients(off);
-                var product = new Product
-                {
-                    Barcode = barcode,
-                    Name = off.ProductNameEn ?? off.ProductName ?? $"OFF {barcode}",
-                    Brand = off.Brands,
-                    ImageUrl = off.ImageFrontUrl,
-                    Nutrients = nutrients,
-                    Source = ProductSource.OpenFoodFacts,
-                    CreatedBy = userId,
-                };
+                var product = OpenFoodFactsClient.ToProduct(off);
+                product.Barcode = barcode;
+                product.CreatedBy = userId;
                 _db.Products.Add(product);
                 await _db.SaveChangesAsync(ct);
                 await _cache.SetStringAsync(cacheKey, product.Id.ToString(), TimeSpan.FromDays(30));
@@ -100,7 +92,7 @@ public class FoodLookupService : IFoodLookupService
     {
         var results = new List<ProductLookupResult>();
 
-        // local trgm search
+        // 1) local trgm search
         var local = await _db.Products
             .Where(p => EF.Functions.ILike(p.Name, $"%{query}%"))
             .OrderByDescending(p => p.Name)
@@ -108,7 +100,32 @@ public class FoodLookupService : IFoodLookupService
             .ToListAsync(ct);
         results.AddRange(local.Select(p => new ProductLookupResult(p, "local")));
 
-        // USDA FDC search to augment
+        // 2) Open Food Facts v3 search, persisted as Product rows tagged OpenFoodFacts
+        if (results.Count < limit)
+        {
+            try
+            {
+                var off = await _off.SearchAsync(query, page: 1, pageSize: limit - results.Count, ct);
+                var newOff = new List<Product>();
+                foreach (var p in off.Products)
+                {
+                    if (p.Nutriments == null) continue;
+                    if (!string.IsNullOrEmpty(p.Code) && results.Any(r => r.Product.Barcode == p.Code)) continue;
+                    var product = OpenFoodFactsClient.ToProduct(p);
+                    product.CreatedBy = userId;
+                    newOff.Add(product);
+                    results.Add(new ProductLookupResult(product, "openfoodfacts"));
+                }
+                if (newOff.Count > 0)
+                {
+                    _db.Products.AddRange(newOff);
+                    await _db.SaveChangesAsync(ct);
+                }
+            }
+            catch (Exception ex) { _logger.LogWarning(ex, "OFF search failed for {Query}", query); }
+        }
+
+        // 3) USDA FDC search to augment
         if (results.Count < limit)
         {
             try

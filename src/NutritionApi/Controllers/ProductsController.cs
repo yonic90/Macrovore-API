@@ -19,15 +19,16 @@ public class ProductsController : BaseApiController
     private readonly AppDbContext _db;
     private readonly ICurrentUser _cu;
     private readonly IFoodLookupService _lookup;
+    private readonly OpenFoodFactsClient _off;
     private readonly IS3StorageService _s3;
     private readonly S3Options _s3opt;
     private readonly IBackgroundJobClient _jobs;
     private readonly IAuditService _audit;
 
-    public ProductsController(AppDbContext db, ICurrentUser cu, IFoodLookupService lookup, IS3StorageService s3,
+    public ProductsController(AppDbContext db, ICurrentUser cu, IFoodLookupService lookup, OpenFoodFactsClient off, IS3StorageService s3,
         IOptions<AppOptions> options, IBackgroundJobClient jobs, IAuditService audit)
     {
-        _db = db; _cu = cu; _lookup = lookup; _s3 = s3; _s3opt = options.Value.S3; _jobs = jobs; _audit = audit;
+        _db = db; _cu = cu; _lookup = lookup; _off = off; _s3 = s3; _s3opt = options.Value.S3; _jobs = jobs; _audit = audit;
     }
 
     private Guid Uid => UserIdOrThrow(_cu);
@@ -54,6 +55,25 @@ public class ProductsController : BaseApiController
         var all = await query.ToListAsync();
         var page = CursorPaging.Page(all, cursor, limit, p => p.Name, p => p.Id, k => k);
         return Ok(new { items = page.Items.Select(p => ProductDto.From(p)).ToList(), nextCursor = page.NextCursor, hasMore = page.HasMore });
+    }
+
+    /// <summary>
+    /// Live Open Food Facts v3 search (not persisted). Data © Open Food Facts contributors, ODbL.
+    /// </summary>
+    [HttpGet("products/off-search")]
+    [AllowAnonymous]
+    public async Task<IActionResult> OffSearch([FromQuery] string q, [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
+    {
+        if (string.IsNullOrWhiteSpace(q)) return BadRequest(new { error = "q is required" });
+        var result = await _off.SearchAsync(q, page, pageSize, HttpContext.RequestAborted);
+        return Ok(new
+        {
+            source = "openfoodfacts",
+            count = result.Count,
+            page = result.Page,
+            pageCount = result.PageCount,
+            items = result.Products.Select(p => ProductDto.From(OpenFoodFactsClient.ToProduct(p), "openfoodfacts")).ToList(),
+        });
     }
 
     [HttpPost("products")]
