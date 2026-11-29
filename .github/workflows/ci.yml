@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: nutritionapi_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore NutritionApi.slnx
+
+      - name: Lint / format check
+        run: |
+          dotnet format whitespace --verify-no-changes
+          dotnet format style --verify-no-changes --severity warn
+
+      - name: Build
+        run: dotnet build NutritionApi.slnx --no-restore -c Release --nologo
+
+      - name: Test (unit + integration w/ Testcontainers)
+        run: dotnet test NutritionApi.slnx --no-build -c Release --nologo
+        env:
+          DOCKER_HOST: unix:///var/run/docker.sock

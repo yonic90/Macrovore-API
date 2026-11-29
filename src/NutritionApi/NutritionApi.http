@@ -1,0 +1,6 @@
+@NutritionApi_HostAddress = http://localhost:5108
+
+GET {{NutritionApi_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

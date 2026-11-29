@@ -1,0 +1,12 @@
+.git
+.gitignore
+.github
+bin
+obj
+*.user
+.env
+.env.*
+!.env.example
+*.md
+docker-compose*.yml
+Dockerfile
